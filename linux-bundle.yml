@@ -1,0 +1,33 @@
+name: Build Linux Bundle
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: Build QEMU, kernel and rootfs (armv7 container)
+        run: |
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/work" -w /work alpine:3.20 sh linux-build.sh
+      - name: Create disk image
+        run: |
+          truncate -s 1G out/rootfs.img
+          sudo mke2fs -t ext4 -F -L nanoos -d out/rootfs out/rootfs.img
+      - name: Boot test
+        run: bash linux-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NanoOS-linux-bundle
+          path: |
+            out/qemu
+            out/vmlinuz
+            out/initramfs
+            out/rootfs.img
+            out/boot.log
